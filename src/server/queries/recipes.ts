@@ -6,6 +6,7 @@ import {
   getRatingSummaries,
   getRatingSummary,
   getUserRating,
+  getUserRatings,
 } from "./ratings";
 
 /**
@@ -101,12 +102,17 @@ export async function listRecipes({
     db.recipe.count({ where }),
   ]);
 
-  const ratings = await getRatingSummaries(recipes.map((recipe) => recipe.id));
+  const recipeIds = recipes.map((recipe) => recipe.id);
+  const [ratings, viewerRatings] = await Promise.all([
+    getRatingSummaries(recipeIds),
+    getUserRatings(recipeIds, viewerId),
+  ]);
 
   return {
     recipes: recipes.map((recipe) => ({
       ...recipe,
       rating: ratings.get(recipe.id) ?? EMPTY_RATING,
+      viewerRating: viewerRatings.get(recipe.id) ?? null,
     })),
     total,
     page,

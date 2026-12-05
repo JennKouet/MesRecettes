@@ -99,7 +99,11 @@ export default async function RecettesPage({
               <li key={recipe.id} className="min-w-0">
                 {/* Les trois premières tiennent dans la première rangée en large :
                     ce sont les seules visibles d'emblée. */}
-                <RecipeCard recipe={recipe} priority={index < 3} />
+                <RecipeCard
+                  recipe={recipe}
+                  priority={index < 3}
+                  isLoggedIn={Boolean(user)}
+                />
               </li>
             ))}
           </ul>
