@@ -54,3 +54,17 @@ export async function getUserRating(
   });
   return rating?.value ?? null;
 }
+
+/** Notes d'un utilisateur sur plusieurs recettes (une page de la liste). */
+export async function getUserRatings(
+  recipeIds: string[],
+  userId?: string,
+): Promise<Map<string, number>> {
+  if (!userId || recipeIds.length === 0) return new Map();
+
+  const ratings = await db.rating.findMany({
+    where: { userId, recipeId: { in: recipeIds } },
+    select: { recipeId: true, value: true },
+  });
+  return new Map(ratings.map((rating) => [rating.recipeId, rating.value]));
+}
