@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { TagPill } from "../ui/TagPill";
+import { StarDisplay } from "./StarRating";
 import { DIFFICULTY_LABELS, formatTotalTime } from "@/lib/format";
 import type { RecipeListItem } from "@/server/queries/recipes";
 
@@ -87,6 +88,14 @@ export default function RecipeCard({
               <dt className="sr-only">Difficulté</dt>
               <dd>{DIFFICULTY_LABELS[recipe.difficulty]}</dd>
             </div>
+            {recipe.rating.average !== null && (
+              <div className="flex gap-1">
+                <dt className="sr-only">Note</dt>
+                <dd>
+                  <StarDisplay rating={recipe.rating} />
+                </dd>
+              </div>
+            )}
           </dl>
         </div>
       </Link>
