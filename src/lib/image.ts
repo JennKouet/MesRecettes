@@ -1,6 +1,6 @@
 import "server-only";
 
-import sharp from "sharp";
+import sharp, { type Metadata, type Sharp } from "sharp";
 
 /**
  * Traitement des photos de recettes, côté serveur.
@@ -57,8 +57,8 @@ export async function processRecipeImage(file: File): Promise<ProcessedImage> {
 
   const input = Buffer.from(await file.arrayBuffer());
 
-  let pipeline: sharp.Sharp;
-  let metadata: sharp.Metadata;
+  let pipeline: Sharp;
+  let metadata: Metadata;
   try {
     // `animated: false` : on ne garde que la première image d'un GIF animé,
     // pour ne pas ré-encoder des centaines de frames.
