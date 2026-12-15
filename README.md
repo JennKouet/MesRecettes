@@ -22,7 +22,9 @@ Depuis la page menu, un créneau se remplit de trois façons sans quitter la pag
 
 ## Démarrer en local
 
-Prérequis : **Node ≥ 20.9**, **Docker**, **Corepack** (fourni avec Node).
+Prérequis : **Node 22.12+ ou 24+**, **Docker**, **Corepack** (fourni avec Node jusqu'à la version 24).
+
+> Prisma 7 refuse les versions impaires et anciennes de Node (21.x, 20.18 et avant) : `yarn install` échoue dès le `postinstall`. Avec nvm, passez sur une version LTS paire avant d'installer.
 
 ```bash
 corepack enable
@@ -97,6 +99,8 @@ La preview conserve alors son URL dans le `state` et envoie Google vers l'URL st
    - **Région : Frankfurt** (`eu-central-1`), la seule option européenne. Ce qui compte n'est pas la distance entre la base et l'utilisateur, mais entre la base et la **fonction** qui rend la page : toutes les routes sont dynamiques et enchaînent plusieurs requêtes SQL par rendu. C'est pourquoi `vercel.json` fixe `"regions": ["fra1"]` — sans ça, Vercel exécuterait les fonctions à Washington (`iad1`, son défaut) et chaque requête traverserait l'Atlantique.
    - **Toggle « Auth » : désactivé.** C'est *Neon Auth*, un système d'authentification concurrent qui crée ses propres tables de profils. L'application utilise Auth.js avec sa table `User` ; l'activer n'ajouterait qu'un schéma parasite.
 
+   Une base créée ainsi est **gérée par Vercel** : elle n'apparaît pas forcément dans un compte neon.tech personnel. Pour l'ouvrir dans la console Neon : projet Vercel → **Storage** → la base → *Open in Neon*.
+
    L'intégration pose automatiquement les variables, dont :
    - `DATABASE_URL` → l'hôte **poolé** (`...-pooler...`), utilisé par l'application ;
    - `DATABASE_URL_UNPOOLED` → l'hôte **direct**, utilisé par le CLI Prisma.
@@ -105,7 +109,9 @@ La preview conserve alors son URL dans le `state` et envoie Google vers l'URL st
 
    `prisma.config.ts` lit `DIRECT_URL`, **ou à défaut `DATABASE_URL_UNPOOLED`** : avec l'intégration Vercel, il n'y a donc aucune valeur à recopier d'une variable à l'autre.
 
-2. **Appliquez les migrations depuis un shell local** — plutôt que dans la commande de build, car une migration qui échoue en plein build laisse l'application à moitié déployée :
+2. **Les migrations s'appliquent toutes seules** au build Vercel, en preview comme en production (voir [Migrations au build](#migrations-au-build)). Rien à lancer à la main.
+
+   En secours seulement — si le build a signalé un échec de migration —, on peut les appliquer depuis un shell local :
    ```bash
    DIRECT_URL="<url-directe-neon>" yarn prisma migrate deploy
    ```
@@ -120,15 +126,17 @@ La preview conserve alors son URL dans le `state` et envoie Google vers l'URL st
 
    > **Ne définissez pas `AUTH_URL` sur Vercel.** Auth.js v5 déduit l'hôte des en-têtes de la requête, et active `AUTH_TRUST_HOST` tout seul dès qu'il détecte Vercel. En définir une casse les preview deployments, dont le hostname change à chaque déploiement — et si la valeur n'est pas une URL valide, `new URL()` lève `ERR_INVALID_URL` **dans le proxy**, ce qui fait tomber *toutes* les routes en 500.
 
-### Migrations et bases de preview
+### Migrations au build
 
 L'intégration Neon crée une **branche de base dédiée à chaque preview**. Ces branches ne reçoivent aucune migration automatiquement : une preview construite après un changement de schéma échouerait en lisant une colonne absente chez elle.
 
-`scripts/migrate-preview.mjs`, branché sur la commande de build, applique donc `prisma migrate deploy` **quand `VERCEL_ENV` vaut `preview`, et uniquement là**.
+`scripts/migrate-preview.mjs`, branché sur la commande de build, applique donc `prisma migrate deploy` **avant `next build`, quand `VERCEL_ENV` vaut `preview` ou `production`**. En local (`VERCEL_ENV` absent), il ne fait rien.
 
-La production en est délibérément exclue. Migrer pendant un build est risqué — une migration qui échoue laisse l'application à moitié déployée. Sur une branche de preview jetable le risque est nul ; en production il toucherait de vrais utilisateurs, d'où l'application manuelle décrite plus haut.
+La production a longtemps été exclue, de peur qu'une migration ratée laisse l'ancienne app face à un schéma déjà modifié. En pratique, c'est l'oubli de la migration manuelle qui cassait le site : une page fusionnée lisait une table absente (`/courses` → table `ShoppingList` manquante → 500). `migrate deploy` étant idempotent, il tourne désormais aussi en production. Si `next build` échoue ensuite, l'ancien déploiement reste en ligne.
 
-Le script ne bloque jamais le build : sans connexion directe disponible, il avertit et laisse passer, l'erreur applicative étant plus parlante qu'un échec de build.
+D'où une règle pour écrire les migrations : **qu'elles restent additives** (nouvelle table, nouvelle colonne nullable ou avec défaut). L'ancien code, encore en ligne pendant le build, doit continuer de fonctionner avec le nouveau schéma. Une suppression ou un renommage de colonne se fait en deux temps : d'abord le code qui ne l'utilise plus, puis la migration.
+
+Une migration qui **échoue** fait échouer le build : l'ancien déploiement reste alors en ligne, et l'erreur est dans les logs de build Vercel. En revanche, **sans connexion directe** disponible, le script avertit et laisse passer, l'erreur applicative étant plus parlante qu'un échec de build.
 
 Le script `postinstall` lance `prisma generate` — il est indispensable : le client est généré dans `src/generated/` qui est gitignoré.
 

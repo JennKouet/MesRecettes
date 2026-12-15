@@ -11,6 +11,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import IngredientList from "../../components/recipes/IngredientList";
 import StepList from "../../components/recipes/StepList";
 import DeleteRecipeButton from "../_components/DeleteRecipeButton";
+import RateRecipe from "../_components/RateRecipe";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -112,6 +113,17 @@ export default async function RecipeDetailPage({ params }: Props) {
             </dd>
           </div>
         </dl>
+
+        {/* Un brouillon n'est visible que de son auteur : le noter n'aurait
+            pas de sens tant qu'il n'est pas publié. */}
+        {recipe.isComplete && (
+          <RateRecipe
+            recipeId={recipe.id}
+            initialRating={recipe.rating}
+            initialViewerRating={recipe.viewerRating}
+            isLoggedIn={Boolean(user)}
+          />
+        )}
 
         {recipe.description && (
           <div className="prose-recette max-w-2xl">

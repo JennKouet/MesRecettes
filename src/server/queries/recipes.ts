@@ -1,6 +1,13 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import {
+  EMPTY_RATING,
+  getRatingSummaries,
+  getRatingSummary,
+  getUserRating,
+  getUserRatings,
+} from "./ratings";
 
 /**
  * Lectures de recettes.
@@ -95,7 +102,22 @@ export async function listRecipes({
     db.recipe.count({ where }),
   ]);
 
-  return { recipes, total, page, pageSize };
+  const recipeIds = recipes.map((recipe) => recipe.id);
+  const [ratings, viewerRatings] = await Promise.all([
+    getRatingSummaries(recipeIds),
+    getUserRatings(recipeIds, viewerId),
+  ]);
+
+  return {
+    recipes: recipes.map((recipe) => ({
+      ...recipe,
+      rating: ratings.get(recipe.id) ?? EMPTY_RATING,
+      viewerRating: viewerRatings.get(recipe.id) ?? null,
+    })),
+    total,
+    page,
+    pageSize,
+  };
 }
 
 export type RecipeListItem = Awaited<ReturnType<typeof listRecipes>>["recipes"][number];
@@ -144,7 +166,12 @@ export async function getRecipeBySlug(slug: string, viewerId?: string) {
   // renvoie un 404, ce qui ne révèle pas qu'une recette porte ce slug.
   if (!recipe.isComplete && recipe.authorId !== viewerId) return null;
 
-  return recipe;
+  const [rating, viewerRating] = await Promise.all([
+    getRatingSummary(recipe.id),
+    getUserRating(recipe.id, viewerId),
+  ]);
+
+  return { ...recipe, rating, viewerRating };
 }
 
 export type RecipeDetail = NonNullable<Awaited<ReturnType<typeof getRecipeBySlug>>>;

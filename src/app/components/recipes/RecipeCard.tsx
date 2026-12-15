@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { TagPill } from "../ui/TagPill";
+import CardRating from "./CardRating";
 import { DIFFICULTY_LABELS, formatTotalTime } from "@/lib/format";
 import type { RecipeListItem } from "@/server/queries/recipes";
 
@@ -18,9 +19,12 @@ export default function RecipeCard({
    * et retarde la mesure.
    */
   priority = false,
+  /** Affiche le sélecteur d'étoiles ; sinon la carte ne montre que la moyenne. */
+  isLoggedIn = false,
 }: {
   recipe: RecipeListItem;
   priority?: boolean;
+  isLoggedIn?: boolean;
 }) {
   const totalTime = formatTotalTime(recipe.prepMinutes, recipe.cookMinutes);
 
@@ -90,6 +94,16 @@ export default function RecipeCard({
           </dl>
         </div>
       </Link>
+
+      {/* Un brouillon n'est pas notable : seul son auteur le voit. */}
+      {recipe.isComplete && (
+        <CardRating
+          recipeId={recipe.id}
+          initialRating={recipe.rating}
+          initialViewerRating={recipe.viewerRating}
+          isLoggedIn={isLoggedIn}
+        />
+      )}
 
       {recipe.tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5 border-t border-bordure px-4 py-3">
